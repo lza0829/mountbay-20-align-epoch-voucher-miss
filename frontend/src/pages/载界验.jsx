@@ -28,22 +28,27 @@ export default function 载界验() {
               <b className={v.未齐数 ? "pending" : "ok"}>{v.未齐数}</b>
             </div>
           </div>
-          {v.未齐?.length > 0 && (
+          {v.世代缺口?.length > 0 && (
             <table className="表" style={{ marginTop: "0.9rem" }}>
-              <thead><tr><th>挂载号</th><th>对端名空间键</th><th>投影传播</th><th>提交时</th><th>徽标</th></tr></thead>
+              <thead>
+              <tr><th>槽号</th><th>世代</th><th>水位印前六位</th><th>已对齐灯</th><th>错码</th></tr>
+              </thead>
               <tbody>
-                {v.未齐.map((x) => (
-                  <tr key={`${x.挂载号}-${x.对端名空间键}`}>
-                    <td className="path">{x.挂载号}</td>
-                    <td className="path">{x.对端名空间键}</td>
-                    <td>{x.投影传播}</td>
-                    <td className="静">{x.提交时}</td>
-                    <td className="pending">未齐 · pending</td>
-                  </tr>
-                ))}
+              {v.世代缺口.map((g) => (
+                <tr key={g.槽号}>
+                  <td className="path">{g.槽号}</td>
+                  <td>{g.世代}</td>
+                  <td className="path">{g.水位印前六位 || "—"}</td>
+                  <td className="pending">灭</td>
+                  <td className="bad">{g.错码}</td>
+                </tr>
+              ))}
               </tbody>
             </table>
           )}
+          <p className="静" style={{ marginTop: "0.8rem" }}>
+            臂：{v.臂}｜折叠算法：{v.折叠算法}｜错码：{v.错码}
+          </p>
         </>
       )}
     </div>

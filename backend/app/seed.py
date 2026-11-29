@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 
 from app.db import 连接, 预置目录
 from app.modules import 传播切换撕裂
+from app.modules import 对齐世代券 as 券
 
 STUBS = [
     "绑定递归",
@@ -25,13 +26,6 @@ STUBS = [
 ]
 
 建表 = """
-CREATE TABLE IF NOT EXISTS 对齐世代券表 (
-  编号 INTEGER PRIMARY KEY AUTOINCREMENT,
-  槽号 TEXT, 世代 TEXT, 对端水位印 TEXT, 券号 TEXT, 状态 TEXT,
-  时刻 TEXT NOT NULL DEFAULT '',
-  载荷 TEXT NOT NULL DEFAULT '{}'
-);
-
 CREATE TABLE IF NOT EXISTS 名空间册 (
   名空间键 TEXT PRIMARY KEY,
   别名 TEXT NOT NULL,
@@ -119,11 +113,50 @@ def 载入夹具(c) -> None:
                     b.get("占用时") or _此刻(),
                 ),
             )
+        for v in data.get("对齐世代券", []):
+            已存 = c.execute(
+                "SELECT 1 FROM 对齐世代券表 WHERE 槽号=? AND 世代=?",
+                (v["槽号"], v["世代"]),
+            ).fetchone()
+            if not 已存:
+                券.补登种子券(
+                    c,
+                    槽号=v["槽号"],
+                    对端名空间键=v.get("对端名空间键", ""),
+                    世代=v["世代"],
+                    印面=v["印面"],
+                    时刻=v.get("落券时刻") or _此刻(),
+                    水位印=v.get("对端水位印", ""),
+                    状态=v.get("状态", "在券"),
+                    已对齐灯=v.get("已对齐灯", True),
+                )
+
+
+def _迁移旧券表(c) -> None:
+    """旧快照里的对齐世代券表只有 编号/时刻/载荷 四列，补齐同票世代臂列。"""
+    cols = {r["name"] for r in c.execute("PRAGMA table_info(对齐世代券表)").fetchall()}
+    补列 = {
+        "券号": "TEXT NOT NULL DEFAULT ''",
+        "槽号": "TEXT NOT NULL DEFAULT ''",
+        "对端名空间键": "TEXT NOT NULL DEFAULT ''",
+        "世代": "INTEGER NOT NULL DEFAULT 0",
+        "印面": "TEXT NOT NULL DEFAULT ''",
+        "对端水位印": "TEXT NOT NULL DEFAULT ''",
+        "状态": "TEXT NOT NULL DEFAULT '在券'",
+        "已对齐灯": "INTEGER NOT NULL DEFAULT 0",
+        "核对位": "TEXT NOT NULL DEFAULT '待核'",
+        "落券时刻": "TEXT NOT NULL DEFAULT ''",
+    }
+    for 名, 声明 in 补列.items():
+        if 名 not in cols:
+            c.execute(f"ALTER TABLE 对齐世代券表 ADD COLUMN {名} {声明}")
 
 
 def 初始化库() -> None:
     with 连接() as c:
         c.executescript(建表)
+        券.初始化(c)
+        _迁移旧券表(c)
         for n in STUBS:
             c.execute("INSERT OR IGNORE INTO 空桩(名) VALUES (?)", (n,))
         载入夹具(c)

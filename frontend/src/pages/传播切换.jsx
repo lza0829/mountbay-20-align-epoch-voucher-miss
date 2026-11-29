@@ -8,6 +8,7 @@ export default function 传播切换() {
   const [ns, setNs] = useState([]);
   const [挂载号, set挂载号] = useState("mnt-a01");
   const [对端, set对端] = useState("ns-b");
+  const [持锁者, set持锁者] = useState("op-a");
   const [校验, set校验] = useState(null);
   const [审计, set审计] = useState([]);
   const [投影, set投影] = useState([]);
@@ -45,10 +46,12 @@ export default function 传播切换() {
     setMsg("");
     setErr("");
     try {
-      const a = await post(`/mnt/${挂载号}/prop`, { 传播, 对端名空间键: 对端 });
-      setMsg(`切换已记账：${a.前传播} → ${a.后传播}（${a.结果}）`);
+      const a = await post(`/mnt/${挂载号}/prop`, {
+        传播, 对端名空间键: 对端, 持锁者: 持锁者 || undefined,
+      });
+      setMsg(`同票落券：${a.前传播} → ${a.后传播}｜世代${a.世代} 印面${a.印面}｜${a.结果}`);
     } catch (e) {
-      setMsg("切换失败闭：" + String(e));
+      setMsg("切换失败闭（整拒/回退）：" + String(e));
     }
     await 同票();
     await load();
@@ -97,6 +100,12 @@ export default function 传播切换() {
               </option>
             ))}
           </select>
+          <input
+            value={持锁者}
+            onChange={(e) => set持锁者(e.target.value)}
+            placeholder="持锁者（两人同拨区分甲乙）"
+            style={{ minWidth: "11rem" }}
+          />
           <button onClick={() => 切换("shared")}>切 shared</button>
           <button onClick={() => 切换("private")}>切 private</button>
           <button onClick={对齐}>对齐对端投影</button>
@@ -105,18 +114,46 @@ export default function 传播切换() {
         {msg && <p className="静">{msg}</p>}
         {err && <p className="bad">{err}</p>}
         {当前 && (
-          <div className="格网">
-            <div className="格"><span className="静">本端传播</span><b>{当前.传播}</b></div>
-            <div className="格">
-              <span className="静">对齐态</span>
-              <b className={对齐态色(当前.对齐态)}>{当前.对齐态}</b>
+          <>
+            <div className="格网">
+              <div className="格"><span className="静">当前档（传播）</span><b>{当前.传播}</b></div>
+              <div className="格">
+                <span className="静">世代</span>
+                <b className="path">{当前.世代 ?? 0}</b>
+              </div>
+              <div className="格">
+                <span className="静">对端水位印（前六位）</span>
+                <b className="path">{当前.水位印前六位 || "—"}</b>
+              </div>
+              <div className="格">
+                <span className="静">已对齐灯</span>
+                <b className={当前.已对齐灯 ? "ok" : "pending"}>{当前.已对齐灯 ? "亮" : "灭"}</b>
+              </div>
+              <div className="格">
+                <span className="静">核对位</span>
+                <b className={当前.核对位 === "对齐世代空" ? "bad" : ""}>{当前.核对位}</b>
+              </div>
+              <div className="格">
+                <span className="静">券有无</span>
+                <b className={当前.券有无 ? "ok" : "bad"}>{当前.券有无 ? "在券" : "空"}</b>
+              </div>
             </div>
-            <div className="格">
-              <span className="静">对端可见否</span>
-              <b>{当前.对端可见否 ? "可见" : "不可见"}</b>
+            <p className="静">
+              折叠算法：{当前.折叠算法}｜同票世代臂：拨档与券同笔，抽券后再拨整拒，点灯不抬世代。
+            </p>
+            <div className="格网">
+              <div className="格"><span className="静">本端传播</span><b>{当前.传播}</b></div>
+              <div className="格">
+                <span className="静">对齐态</span>
+                <b className={对齐态色(当前.对齐态)}>{当前.对齐态}</b>
+              </div>
+              <div className="格">
+                <span className="静">对端可见否</span>
+                <b>{当前.对端可见否 ? "可见" : "不可见"}</b>
+              </div>
+              <div className="格"><span className="静">占用忙点</span><b>{当前.占用忙点数}</b></div>
             </div>
-            <div className="格"><span className="静">占用忙点</span><b>{当前.占用忙点数}</b></div>
-          </div>
+          </>
         )}
       </div>
 
@@ -136,7 +173,25 @@ export default function 传播切换() {
                 <span className="静">对齐态</span>
                 <b className={对齐态色(校验.对齐态)}>{校验.对齐态}</b>
               </div>
+              <div className="格"><span className="静">世代</span><b>{校验.世代 ?? 0}</b></div>
+              <div className="格">
+                <span className="静">水位印前六位</span>
+                <b className="path">{校验.水位印前六位 || "—"}</b>
+              </div>
+              <div className="格">
+                <span className="静">券有无</span>
+                <b className={校验.券有无 ? "ok" : "bad"}>{校验.券有无 ? "在券" : "空"}</b>
+              </div>
+              <div className="格">
+                <span className="静">已对齐灯</span>
+                <b className={校验.已对齐灯 ? "ok" : "pending"}>{校验.已对齐灯 ? "亮" : "灭"}</b>
+              </div>
+              <div className="格">
+                <span className="静">核对位</span>
+                <b className={校验.核对位 === "对齐世代空" ? "bad" : ""}>{校验.核对位}</b>
+              </div>
             </div>
+            {校验.错码 && <p className="bad">错码：{校验.错码}｜折叠算法：{校验.折叠算法}</p>}
             {校验.issues?.length > 0 && <p className="bad">{校验.issues.join("；")}</p>}
           </>
         ) : (
@@ -169,10 +224,14 @@ export default function 传播切换() {
       </div>
 
       <div className="牌">
-        <h2>对端投影</h2>
+        <h2>对端投影 · 对端画面</h2>
         <table className="表">
           <thead>
-            <tr><th>投影号</th><th>挂载号</th><th>对端名空间键</th><th>投影传播</th><th>对齐态</th><th>状态</th><th>提交时</th><th>对齐时</th></tr>
+            <tr>
+              <th>投影号</th><th>挂载号</th><th>对端名空间键</th><th>投影传播</th>
+              <th>对齐态</th><th>世代</th><th>水位印前六位</th><th>已对齐灯</th><th>核对位</th>
+              <th>状态</th><th>提交时</th><th>对齐时</th>
+            </tr>
           </thead>
           <tbody>
             {投影.map((p) => (
@@ -182,12 +241,16 @@ export default function 传播切换() {
                 <td className="path">{p.对端名空间键}</td>
                 <td>{p.投影传播}</td>
                 <td className={对齐态色(p.对齐态)}>{p.对齐态}</td>
+                <td>{p.世代 ?? "—"}</td>
+                <td className="path">{p.水位印前六位 || "—"}</td>
+                <td className={p.已对齐灯 ? "ok" : "pending"}>{p.已对齐灯 ? "亮" : "灭"}</td>
+                <td className={p.核对位 === "对齐世代空" ? "bad" : ""}>{p.核对位}</td>
                 <td>{p.状态}</td>
                 <td className="静">{p.提交时}</td>
                 <td className="静">{p.对齐时 || "—"}</td>
               </tr>
             ))}
-            {!投影.length && <tr><td colSpan={8} className="静">无对端投影（回滚后不留可见投影）</td></tr>}
+            {!投影.length && <tr><td colSpan={12} className="静">无对端投影（回滚后不留可见投影）</td></tr>}
           </tbody>
         </table>
       </div>

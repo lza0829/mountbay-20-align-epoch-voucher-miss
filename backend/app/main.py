@@ -1,11 +1,30 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app import seed
+from app.modules import 对齐世代券 as 券
 from app.routers import api
 
 app = FastAPI(title="载界", version="0.1.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+
+@app.exception_handler(券.对齐世代空)
+def _对齐世代空处理器(_: Request, exc: 券.对齐世代空) -> JSONResponse:
+    """错码「对齐世代空」与对端水位印前六位同框，全站唯一收口。"""
+    return JSONResponse(
+        status_code=409,
+        content={
+            "detail": {
+                "错码": 券.错码_对齐世代空,
+                "槽号": exc.槽号,
+                "世代": exc.世代,
+                "水位印前六位": exc.水位印前六位,
+                "说明": str(exc),
+            }
+        },
+    )
 
 
 @app.on_event("startup")
